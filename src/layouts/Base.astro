@@ -101,16 +101,28 @@ const site = 'tobewy';
           el.textContent = '';
           el.classList.add('typing');
           var i = 0;
-          function tick() {
-            if (i <= text.length) {
-              el.textContent = text.slice(0, i);
-              i++;
-              setTimeout(tick, 60 + Math.random() * 70);
-            } else {
-              el.classList.remove('typing');
-            }
+          var done = false;
+          function finish() {
+            if (done) return;
+            done = true;
+            el.textContent = text;
+            el.classList.remove('typing');
           }
-          setTimeout(tick, 180);
+          try {
+            (function tick() {
+              if (done) return;
+              if (i <= text.length) {
+                el.textContent = text.slice(0, i);
+                i++;
+                setTimeout(tick, 60 + Math.random() * 70);
+              } else {
+                finish();
+              }
+            })();
+          } catch (e) {
+            finish();
+          }
+          setTimeout(finish, 8000);
         });
       })();
     </script>
@@ -123,65 +135,69 @@ const site = 'tobewy';
         if (reduce) return;
         var body = document.querySelector('.article-body');
         if (!body) return;
-        var skipTags = { PRE: 1, SCRIPT: 1, STYLE: 1, TEXTAREA: 1 };
-        function skipped(node) {
-          var p = node.parentNode;
-          while (p && p !== body) {
-            if (skipTags[p.nodeName]) return true;
-            p = p.parentNode;
-          }
-          return false;
-        }
-        var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
-        var nodes = [];
-        var n;
-        while ((n = walker.nextNode())) nodes.push(n);
         var chars = [];
-        nodes.forEach(function (node) {
-          if (!node.nodeValue || skipped(node)) return;
-          var text = node.nodeValue;
-          if (!/\S/.test(text)) return;
-          var frag = document.createDocumentFragment();
-          for (var i = 0; i < text.length; i++) {
-            var ch = text[i];
-            if (/\s/.test(ch)) {
-              frag.appendChild(document.createTextNode(ch));
-            } else {
-              var s = document.createElement('span');
-              s.className = 'tw';
-              s.textContent = ch;
-              frag.appendChild(s);
-              chars.push(s);
-            }
-          }
-          node.parentNode.replaceChild(frag, node);
-        });
-        if (!chars.length) return;
-        var imgs = body.querySelectorAll('img');
-        imgs.forEach(function (img) {
-          img.classList.add('tw-img');
-        });
-        var total = chars.length;
-        var dur = Math.min(4200, Math.max(1100, total * 2));
-        var per = Math.max(1, Math.ceil(total / (dur / 16)));
-        var idx = 0;
-        function finish() {
+        var imgs = [];
+        function revealAll() {
+          chars.forEach(function (s) {
+            s.classList.add('on');
+          });
           imgs.forEach(function (img) {
             img.classList.add('on');
           });
-          chars.forEach(function (s) {
-            if (s.parentNode) {
-              s.parentNode.replaceChild(document.createTextNode(s.textContent), s);
+        }
+        try {
+          var skipTags = { PRE: 1, SCRIPT: 1, STYLE: 1, TEXTAREA: 1 };
+          function skipped(node) {
+            var p = node.parentNode;
+            while (p && p !== body) {
+              if (skipTags[p.nodeName]) return true;
+              p = p.parentNode;
             }
+            return false;
+          }
+          var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
+          var nodes = [];
+          var n;
+          while ((n = walker.nextNode())) nodes.push(n);
+          nodes.forEach(function (node) {
+            if (!node.nodeValue || skipped(node)) return;
+            var text = node.nodeValue;
+            if (!/\S/.test(text)) return;
+            var frag = document.createDocumentFragment();
+            for (var i = 0; i < text.length; i++) {
+              var ch = text[i];
+              if (/\s/.test(ch)) {
+                frag.appendChild(document.createTextNode(ch));
+              } else {
+                var s = document.createElement('span');
+                s.className = 'tw';
+                s.textContent = ch;
+                frag.appendChild(s);
+                chars.push(s);
+              }
+            }
+            node.parentNode.replaceChild(frag, node);
           });
+          if (!chars.length) return;
+          imgs = Array.prototype.slice.call(body.querySelectorAll('img'));
+          imgs.forEach(function (img) {
+            img.classList.add('tw-img');
+          });
+          var total = chars.length;
+          var dur = Math.min(4200, Math.max(1100, total * 2));
+          var per = Math.max(1, Math.ceil(total / (dur / 16)));
+          var idx = 0;
+          function step() {
+            var end = Math.min(total, idx + per);
+            for (; idx < end; idx++) chars[idx].classList.add('on');
+            if (idx < total) requestAnimationFrame(step);
+            else revealAll();
+          }
+          requestAnimationFrame(step);
+          setTimeout(revealAll, 8000);
+        } catch (e) {
+          revealAll();
         }
-        function step() {
-          var end = Math.min(total, idx + per);
-          for (; idx < end; idx++) chars[idx].classList.add('on');
-          if (idx < total) requestAnimationFrame(step);
-          else finish();
-        }
-        requestAnimationFrame(step);
       })();
     </script>
   </body>
