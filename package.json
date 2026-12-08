@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "new": "node scripts/post.mjs",
+    "import": "node scripts/post.mjs --import",
+    "publish": "node scripts/publish.mjs"
   },
   "dependencies": {
     "astro": "^5.0.0",

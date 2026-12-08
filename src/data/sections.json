@@ -1,0 +1,5 @@
+[
+  { "slug": "blog", "name": "博客" },
+  { "slug": "weekly", "name": "周刊" },
+  { "slug": "technology", "name": "技术" }
+]

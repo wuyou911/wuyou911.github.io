@@ -1,0 +1,33 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { sectionName } from '../../data/sections';
+import { splitPostId } from '../../data/posts';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts');
+  return posts.map((post) => {
+    const { category, slug } = splitPostId(post.id);
+    return { params: { section: category, slug }, props: { post, category } };
+  });
+}
+
+const { post, category } = Astro.props;
+const { Content } = await render(post);
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+---
+
+<Base title={post.data.title} description={post.data.description}>
+  <article>
+    <header>
+      <div class="meta">
+        <a href={`/${category}/`}>{sectionName(category)}</a>
+        · {fmt(post.data.pubDate)}
+      </div>
+      <h1>{post.data.title}</h1>
+    </header>
+    <Content />
+  </article>
+</Base>

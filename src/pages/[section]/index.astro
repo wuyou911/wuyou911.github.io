@@ -1,0 +1,39 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { SECTIONS } from '../../data/sections';
+import { splitPostId } from '../../data/posts';
+
+export async function getStaticPaths() {
+  return SECTIONS.map((s) => ({
+    params: { section: s.slug },
+    props: { section: s },
+  }));
+}
+
+const { section } = Astro.props;
+
+const posts = (await getCollection('posts'))
+  .filter((p) => splitPostId(p.id).category === section.slug)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+---
+
+<Base title={section.name} description={`${section.name}栏目`}>
+  <h1>{section.name}</h1>
+  {posts.length === 0 ? (
+    <p class="desc">这个栏目还没有文章。</p>
+  ) : (
+    <ul class="posts">
+      {posts.map((post) => (
+        <li>
+          <a href={`/${section.slug}/${splitPostId(post.id).slug}/`}>{post.data.title}</a>
+          <span class="date">{fmt(post.data.pubDate)}</span>
+          {post.data.description && <span class="desc">{post.data.description}</span>}
+        </li>
+      ))}
+    </ul>
+  )}
+</Base>
