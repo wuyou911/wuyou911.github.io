@@ -12,23 +12,61 @@ const site = 'tobewy';
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · {site}</title>
     {description && <meta name="description" content={description} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('theme');
+        document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
   </head>
   <body>
     <div class="wrap">
       <header class="site">
-        <a href="/">{site}</a>
+        <a class="brand" href="/">{site}</a>
         <nav>
           <a href="/">首页</a>
           {SECTIONS.map((s) => <a href={`/${s.slug}/`}>{s.name}</a>)}
           <a href="/about">关于</a>
         </nav>
+        <button class="theme-toggle" type="button" aria-label="切换明暗主题" title="切换明暗主题">
+          <svg
+            class="i-sun"
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"
+            ></path>
+          </svg>
+          <svg
+            class="i-moon"
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+          </svg>
+        </button>
       </header>
       <main>
         <slot />
@@ -37,5 +75,114 @@ const site = 'tobewy';
         © {new Date().getFullYear()} {site} · 用 Astro 构建
       </footer>
     </div>
+    <script is:inline>
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('.theme-toggle');
+        if (!btn) return;
+        var root = document.documentElement;
+        var next = root.dataset.theme === 'light' ? 'dark' : 'light';
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem('theme', next);
+        } catch (err) {}
+      });
+    </script>
+    <script is:inline>
+      (function () {
+        var reduce = false;
+        try {
+          reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (e) {}
+        if (reduce) return;
+        var els = document.querySelectorAll('main > h1');
+        els.forEach(function (el) {
+          var text = el.textContent || '';
+          if (!text) return;
+          el.textContent = '';
+          el.classList.add('typing');
+          var i = 0;
+          function tick() {
+            if (i <= text.length) {
+              el.textContent = text.slice(0, i);
+              i++;
+              setTimeout(tick, 60 + Math.random() * 70);
+            } else {
+              el.classList.remove('typing');
+            }
+          }
+          setTimeout(tick, 180);
+        });
+      })();
+    </script>
+    <script is:inline>
+      (function () {
+        var reduce = false;
+        try {
+          reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (e) {}
+        if (reduce) return;
+        var body = document.querySelector('.article-body');
+        if (!body) return;
+        var skipTags = { PRE: 1, SCRIPT: 1, STYLE: 1, TEXTAREA: 1 };
+        function skipped(node) {
+          var p = node.parentNode;
+          while (p && p !== body) {
+            if (skipTags[p.nodeName]) return true;
+            p = p.parentNode;
+          }
+          return false;
+        }
+        var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
+        var nodes = [];
+        var n;
+        while ((n = walker.nextNode())) nodes.push(n);
+        var chars = [];
+        nodes.forEach(function (node) {
+          if (!node.nodeValue || skipped(node)) return;
+          var text = node.nodeValue;
+          if (!/\S/.test(text)) return;
+          var frag = document.createDocumentFragment();
+          for (var i = 0; i < text.length; i++) {
+            var ch = text[i];
+            if (/\s/.test(ch)) {
+              frag.appendChild(document.createTextNode(ch));
+            } else {
+              var s = document.createElement('span');
+              s.className = 'tw';
+              s.textContent = ch;
+              frag.appendChild(s);
+              chars.push(s);
+            }
+          }
+          node.parentNode.replaceChild(frag, node);
+        });
+        if (!chars.length) return;
+        var imgs = body.querySelectorAll('img');
+        imgs.forEach(function (img) {
+          img.classList.add('tw-img');
+        });
+        var total = chars.length;
+        var dur = Math.min(4200, Math.max(1100, total * 2));
+        var per = Math.max(1, Math.ceil(total / (dur / 16)));
+        var idx = 0;
+        function finish() {
+          imgs.forEach(function (img) {
+            img.classList.add('on');
+          });
+          chars.forEach(function (s) {
+            if (s.parentNode) {
+              s.parentNode.replaceChild(document.createTextNode(s.textContent), s);
+            }
+          });
+        }
+        function step() {
+          var end = Math.min(total, idx + per);
+          for (; idx < end; idx++) chars[idx].classList.add('on');
+          if (idx < total) requestAnimationFrame(step);
+          else finish();
+        }
+        requestAnimationFrame(step);
+      })();
+    </script>
   </body>
 </html>
