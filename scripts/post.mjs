@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import {
   readFileSync,
   writeFileSync,
@@ -9,6 +9,8 @@ import {
   copyFileSync,
   statSync,
   readdirSync,
+  unlinkSync,
+  renameSync,
 } from 'node:fs';
 import { resolve, dirname, basename, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -128,6 +130,52 @@ export function findImage(name, startDir) {
   return null;
 }
 
+let ffmpegOk;
+export function hasFfmpeg() {
+  if (ffmpegOk !== undefined) return ffmpegOk;
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    ffmpegOk = true;
+  } catch {
+    ffmpegOk = false;
+  }
+  return ffmpegOk;
+}
+
+export function compressImage(file) {
+  const ext = extname(file).toLowerCase();
+  if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) return false;
+  if (!hasFfmpeg()) return false;
+  const out = file + '.tmp' + ext;
+  const args = [
+    '-y',
+    '-nostdin',
+    '-loglevel',
+    'error',
+    '-i',
+    file,
+    '-vf',
+    "scale='min(1600,iw)':-2",
+  ];
+  if (ext === '.jpg' || ext === '.jpeg') args.push('-q:v', '3');
+  else if (ext === '.png') args.push('-compression_level', '9');
+  args.push(out);
+  try {
+    execFileSync('ffmpeg', args, { stdio: 'ignore' });
+    if (statSync(out).size < statSync(file).size) {
+      unlinkSync(file);
+      renameSync(out, file);
+      return true;
+    }
+    unlinkSync(out);
+  } catch {
+    try {
+      unlinkSync(out);
+    } catch {}
+  }
+  return false;
+}
+
 export function convertObsidian(text, sourceDir, slug) {
   const copied = [];
   const missing = [];
@@ -152,7 +200,10 @@ export function convertObsidian(text, sourceDir, slug) {
         mkdirSync(destDir, { recursive: true });
         const safe = safeFileName(basename(found));
         const dest = join(destDir, safe);
-        if (!existsSync(dest)) copyFileSync(found, dest);
+        if (!existsSync(dest)) {
+          copyFileSync(found, dest);
+          compressImage(dest);
+        }
         src = `/images/${slug}/${encodeURIComponent(safe)}`;
         seen.set(found, src);
         copied.push(`${basename(found)} -> ${dest}`);
@@ -218,6 +269,24 @@ function openInEditor(file) {
   } else {
     spawn('xdg-open', [file], { detached: true, stdio: 'ignore' }).unref();
   }
+}
+
+function startDevPreview() {
+  const url = 'http://localhost:4321';
+  if (process.platform === 'win32') {
+    spawn('start "" cmd /k "npm run dev -- --open"', {
+      shell: true,
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
+  } else {
+    spawn('npm', ['run', 'dev', '--', '--open'], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
+  }
+  console.log(`\n✓ 已在新窗口启动本地预览：${url}`);
+  console.log('  看完关掉那个窗口即可。确认没问题后运行  npm run publish  上线。');
 }
 
 async function main() {
@@ -356,8 +425,17 @@ async function main() {
   openInEditor(target);
 
   const rl2 = createInterface({ input: stdin, output: stdout });
-  await rl2.question('\n保存后按回车，我会构建并发布（Ctrl+C 可先不发布）...');
+  const step = (
+    await rl2.question(
+      '\n写完保存后按回车。接下来？  1) 构建并发布上线   2) 先本地预览（不上线）  （默认 1）: '
+    )
+  ).trim();
   rl2.close();
+
+  if (step === '2') {
+    startDevPreview();
+    return;
+  }
 
   console.log('');
   const { run } = await import('./publish.mjs');
