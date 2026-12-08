@@ -1,5 +1,6 @@
 [
   { "slug": "blog", "name": "博客" },
   { "slug": "weekly", "name": "周刊" },
-  { "slug": "technology", "name": "技术" }
+  { "slug": "technology", "name": "技术" },
+  { "slug": "novel", "name": "小说" }
 ]
