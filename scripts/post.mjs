@@ -286,7 +286,7 @@ function startDevPreview() {
     }).unref();
   }
   console.log(`\n✓ 已在新窗口启动本地预览：${url}`);
-  console.log('  看完关掉那个窗口即可。确认没问题后运行  npm run publish  上线。');
+  console.log('  在浏览器里确认效果，回到这里按回车即可发布；预览窗口用完关掉即可。');
 }
 
 async function main() {
@@ -427,15 +427,17 @@ async function main() {
   const rl2 = createInterface({ input: stdin, output: stdout });
   const step = (
     await rl2.question(
-      '\n写完保存后按回车。接下来？  1) 构建并发布上线   2) 先本地预览（不上线）  （默认 1）: '
+      '\n写完保存后按回车。先本地预览看看吗？  y) 预览后再发布   n) 直接发布  （默认 y）: '
     )
-  ).trim();
-  rl2.close();
+  ).trim().toLowerCase();
 
-  if (step === '2') {
+  if (step !== 'n' && step !== 'no') {
     startDevPreview();
-    return;
+    await rl2.question(
+      '\n在浏览器里检查效果，确认没问题后按回车发布上线（Ctrl+C 可先不发布）...'
+    );
   }
+  rl2.close();
 
   console.log('');
   const { run } = await import('./publish.mjs');

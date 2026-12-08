@@ -37,7 +37,7 @@ Jensen Huang 没有撑过两天。
 # 三. 自摄图片
 ## 1. 新买的书
 看到PDD上面有便宜一点的名著，控制不住又买了，这三本够我看很久了。但我还想买更多。
-<img src="/images/week1/PDD%E7%9A%84%E4%B8%89%E6%9C%AC%E4%B9%A6.png" alt="PDD的三本书" width="294" />
+<img src="/images/week1/PDD%E7%9A%84%E4%B8%89%E6%9C%AC%E4%B9%A6.webp" alt="PDD的三本书" width="294" />
 ## 2. 星期六该死的工训
 这就是愚蠢的工训，我已绝望，不想再上了。
 <img src="/images/week1/%E8%AF%A5%E6%AD%BB%E7%9A%84%E5%B7%A5%E8%AE%AD.jpg" alt="该死的工训" width="298" />
@@ -46,7 +46,7 @@ Jensen Huang 没有撑过两天。
 <img src="/images/week1/%E5%85%89%E8%B0%B7%E7%9A%84%E6%B3%A1%E6%B3%A1.jpg" alt="光谷的泡泡" width="300" />
 ## 4. 蓝色的水？
 买的库迪的”潘帕斯蓝西柚水“，感觉还挺不错，下次还可以试试。重点看袋子，谁把我画在上面了？
-<img src="/images/week1/%E8%93%9D%E8%89%B2%E7%9A%84%E9%A5%AE%E6%96%99.png" alt="蓝色的饮料" width="303" />
+<img src="/images/week1/%E8%93%9D%E8%89%B2%E7%9A%84%E9%A5%AE%E6%96%99.webp" alt="蓝色的饮料" width="303" />
 ## 5. 听点歌吧
 lo-fi真的很好听，放松一下。
 <img src="/images/week1/lo-fi%E5%90%AC%E6%AD%8C.jpg" alt="lo-fi听歌" width="305" />
