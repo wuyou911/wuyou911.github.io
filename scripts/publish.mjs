@@ -118,13 +118,36 @@ export async function run(opts = {}) {
   try {
     execFileSync('git', ['add', '-A'], { stdio: 'inherit' });
     execFileSync('git', ['commit', '-F', msgFile], { stdio: 'inherit' });
-    execFileSync('git', ['push'], { stdio: 'inherit' });
-    console.log('\n✓ 已推送。GitHub Actions 会自动构建部署，约 1 分钟后上线。');
-  } finally {
+  } catch {
+    console.error('\n✗ 本地提交失败，未推送。');
     try {
       unlinkSync(msgFile);
     } catch {}
+    process.exit(1);
   }
+  try {
+    unlinkSync(msgFile);
+  } catch {}
+
+  let pushed = false;
+  for (let attempt = 1; attempt <= 2 && !pushed; attempt++) {
+    try {
+      execFileSync('git', ['push'], { stdio: 'inherit' });
+      pushed = true;
+    } catch {
+      if (attempt === 1) {
+        console.log('\n推送失败，2 秒后自动重试一次...');
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+      }
+    }
+  }
+  if (!pushed) {
+    console.error(
+      '\n✗ 推送失败（多半是网络抖动）。提交已保存在本地，稍后运行  git push  重试即可。'
+    );
+    process.exit(1);
+  }
+  console.log('\n✓ 已推送。GitHub Actions 会自动构建部署，约 1 分钟后上线。');
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
