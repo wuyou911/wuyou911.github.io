@@ -8,7 +8,7 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-const site = 'tobewy';
+const site = '吴优的博客';
 ---
 
 <!doctype html>
@@ -199,6 +199,12 @@ const site = 'tobewy';
           revealAll();
         }
       })();
+    </script>
+    <script is:inline>
+      document.querySelectorAll('.article-body img').forEach(function (img) {
+        if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
+        if (!img.hasAttribute('decoding')) img.setAttribute('decoding', 'async');
+      });
     </script>
   </body>
 </html>
