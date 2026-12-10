@@ -145,7 +145,7 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
             enterkeyhint="go"
           />
         </div>
-        <div class="cmdk-foot">Enter 执行 · ↑↓ 历史 · Esc 关闭</div>
+        <div class="cmdk-foot">输入文字实时搜索 · Enter 执行/打开 · Esc 关闭</div>
       </div>
     </div>
     <script is:inline>
@@ -168,6 +168,18 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
         var hIndex = 0;
         var opened = false;
 
+        var KNOWN = {
+          help: 1, '?': 1, ls: 1, dir: 1, cat: 1, random: 1, rand: 1, open: 1,
+          theme: 1, home: 1, cd: 1, 'cd~': 1, about: 1, clear: 1, cls: 1,
+          echo: 1, whoami: 1, date: 1, exit: 1, quit: 1, close: 1, sudo: 1,
+          make: 1, find: 1, search: 1, grep: 1,
+        };
+        var searchData = null;
+        var searchPromise = null;
+        var searchSeq = 0;
+        var liveActive = false;
+        var currentLiveHits = [];
+
         function print(text, cls) {
           var line = document.createElement('div');
           if (cls) line.className = cls;
@@ -185,7 +197,7 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
 
         function banner() {
           print('wuyou 的秘密基地 · 命令栏');
-          print('输入 help 查看命令 · Esc 关闭');
+          print('输入文字实时全文搜索，或 help 查看命令 · Esc 关闭');
           print('');
         }
 
@@ -206,6 +218,9 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
         function close() {
           if (!opened) return;
           opened = false;
+          liveActive = false;
+          currentLiveHits = [];
+          searchSeq++;
           root.hidden = true;
           document.body.classList.remove('cmdk-open');
           input.blur();
@@ -229,6 +244,222 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
           return p.date + '  [' + p.categoryName + ']  ' + p.title;
         }
 
+        function escapeRe(s) {
+          return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function appendHighlighted(el, text, terms) {
+          if (!terms.length) {
+            el.appendChild(document.createTextNode(text));
+            return;
+          }
+          var re;
+          try {
+            re = new RegExp('(' + terms.map(escapeRe).join('|') + ')', 'gi');
+          } catch (e) {
+            el.appendChild(document.createTextNode(text));
+            return;
+          }
+          var last = 0;
+          var m;
+          while ((m = re.exec(text))) {
+            if (m.index > last) {
+              el.appendChild(document.createTextNode(text.slice(last, m.index)));
+            }
+            var mark = document.createElement('mark');
+            mark.textContent = m[0];
+            el.appendChild(mark);
+            last = m.index + m[0].length;
+            if (re.lastIndex === m.index) re.lastIndex++;
+          }
+          if (last < text.length) {
+            el.appendChild(document.createTextNode(text.slice(last)));
+          }
+        }
+
+        function countOcc(hay, needle) {
+          if (!needle) return 0;
+          var n = 0;
+          var i = 0;
+          while ((i = hay.indexOf(needle, i)) !== -1) {
+            n++;
+            i += needle.length;
+          }
+          return n;
+        }
+
+        function getSearchData() {
+          if (searchData) return Promise.resolve(searchData);
+          if (searchPromise) return searchPromise;
+          searchPromise = fetch('/search.json')
+            .then(function (r) {
+              return r.json();
+            })
+            .then(function (d) {
+              searchData = Array.isArray(d) ? d : [];
+              return searchData;
+            })
+            .catch(function () {
+              searchData = [];
+              return searchData;
+            });
+          return searchPromise;
+        }
+
+        function searchAll(q) {
+          var terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+          var results = [];
+          if (!terms.length || !searchData) return results;
+          for (var i = 0; i < searchData.length; i++) {
+            var p = searchData[i];
+            var title = (p.title || '').toLowerCase();
+            var desc = (p.description || '').toLowerCase();
+            var body = (p.body || '').toLowerCase();
+            var score = 0;
+            var ok = true;
+            for (var j = 0; j < terms.length; j++) {
+              var term = terms[j];
+              var a = countOcc(title, term);
+              var b = countOcc(desc, term);
+              var c = countOcc(body, term);
+              if (a + b + c === 0) {
+                ok = false;
+                break;
+              }
+              score += a * 6 + b * 3 + c;
+            }
+            if (ok) results.push({ p: p, score: score });
+          }
+          results.sort(function (x, y) {
+            if (y.score !== x.score) return y.score - x.score;
+            return x.p.date < y.p.date ? 1 : x.p.date > y.p.date ? -1 : 0;
+          });
+          return results;
+        }
+
+        function makeSnippet(p, terms) {
+          var text = p.body || '';
+          var lower = text.toLowerCase();
+          var idx = -1;
+          var len = 0;
+          for (var i = 0; i < terms.length; i++) {
+            var k = lower.indexOf(terms[i]);
+            if (k !== -1) {
+              idx = k;
+              len = terms[i].length;
+              break;
+            }
+          }
+          if (idx === -1) {
+            text = p.description || '';
+            var dl = text.toLowerCase();
+            for (var j = 0; j < terms.length; j++) {
+              var k2 = dl.indexOf(terms[j]);
+              if (k2 !== -1) {
+                idx = k2;
+                len = terms[j].length;
+                break;
+              }
+            }
+          }
+          if (!text) return '';
+          if (idx === -1) idx = 0;
+          var start = Math.max(0, idx - 28);
+          var end = Math.min(text.length, idx + len + 48);
+          return (
+            (start > 0 ? '\u2026' : '') +
+            text.slice(start, end) +
+            (end < text.length ? '\u2026' : '')
+          );
+        }
+
+        function makeHit(p, terms) {
+          var a = document.createElement('a');
+          a.className = 'search-hit';
+          a.href = p.url;
+
+          var t = document.createElement('div');
+          t.className = 'search-hit-title';
+          appendHighlighted(t, p.title, terms);
+          a.appendChild(t);
+
+          var meta = document.createElement('div');
+          meta.className = 'search-hit-meta';
+          meta.textContent = p.categoryName + ' · ' + p.date;
+          a.appendChild(meta);
+
+          var sn = makeSnippet(p, terms);
+          if (sn) {
+            var s = document.createElement('div');
+            s.className = 'search-hit-snip';
+            appendHighlighted(s, sn, terms);
+            a.appendChild(s);
+          }
+          return a;
+        }
+
+        function renderSearch(query, hits, live) {
+          output.textContent = '';
+          var head = document.createElement('div');
+          head.className = 'search-head';
+          head.textContent = '搜索 “' + query + '” · ' + hits.length + ' 条';
+          output.appendChild(head);
+
+          if (!hits.length) {
+            var none = document.createElement('div');
+            none.className = 'search-empty';
+            none.textContent = '没有匹配的文章';
+            output.appendChild(none);
+          } else {
+            var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+            for (var i = 0; i < hits.length; i++) {
+              output.appendChild(makeHit(hits[i].p, terms));
+            }
+          }
+          if (live) currentLiveHits = hits;
+          output.scrollTop = 0;
+        }
+
+        function doSearch(query, live) {
+          var seq = ++searchSeq;
+          liveActive = live;
+          if (!searchData) {
+            output.textContent = '';
+            var loading = document.createElement('div');
+            loading.className = 'search-head';
+            loading.textContent = '正在搜索 “' + query + '” \u2026';
+            output.appendChild(loading);
+          }
+          getSearchData().then(function () {
+            if (seq !== searchSeq) return;
+            if (live && input.value.trim() !== query) return;
+            renderSearch(query, searchAll(query), live);
+          });
+        }
+
+        function liveReset() {
+          if (!liveActive) return;
+          liveActive = false;
+          currentLiveHits = [];
+          searchSeq++;
+          output.textContent = '';
+          banner();
+        }
+
+        function handleInput() {
+          var q = input.value.trim();
+          if (!q) {
+            liveReset();
+            return;
+          }
+          var first = q.split(/\s+/)[0].toLowerCase();
+          if (KNOWN[first]) {
+            liveReset();
+            return;
+          }
+          doSearch(q, true);
+        }
+
         function run(raw) {
           var cmd = raw.trim();
           if (!cmd) return;
@@ -246,6 +477,7 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
             case '?':
               print('ls [栏目|all]       列出栏目或文章');
               print('cat <关键词>        打开匹配的文章');
+              print('find <关键词>       全文搜索（标题/简介/正文）');
               print('random              随机一篇文章');
               print('open <栏目>          打开栏目页');
               print('theme [light|dark]  切换 / 设置主题');
@@ -310,6 +542,16 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
                   print('  ' + postLine(p) + '  -> ' + p.url);
                 });
               }
+              break;
+
+            case 'find':
+            case 'search':
+            case 'grep':
+              if (!arg) {
+                print('用法: find <关键词>');
+                break;
+              }
+              doSearch(arg, false);
               break;
 
             case 'random':
@@ -420,6 +662,12 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
             close();
           } else if (e.key === 'Enter') {
             e.preventDefault();
+            if (liveActive) {
+              if (currentLiveHits.length) {
+                navigate(currentLiveHits[0].p.url);
+              }
+              return;
+            }
             run(input.value);
             input.value = '';
           } else if (e.key === 'ArrowUp') {
@@ -427,6 +675,7 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
             if (hIndex > 0) {
               hIndex--;
               input.value = history[hIndex];
+              handleInput();
             }
           } else if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -437,7 +686,15 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
               hIndex = history.length;
               input.value = '';
             }
+            handleInput();
           }
+        });
+
+        input.addEventListener('input', handleInput);
+
+        output.addEventListener('click', function (e) {
+          var a = e.target.closest && e.target.closest('a');
+          if (a) close();
         });
 
         root.addEventListener('click', function (e) {
