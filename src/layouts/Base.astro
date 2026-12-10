@@ -245,11 +245,16 @@ const site = 'wuyou的秘密基地';
         var next = article.getAttribute('data-next-url');
         if (!next) return;
         var lock = false;
+        var acc = 0;
+        var resetTimer = 0;
+        var WHEEL_NEED = 420;
+        var TOUCH_NEED = 120;
+        var startTime = Date.now();
         function atBottom() {
-          return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+          return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8;
         }
         function go() {
-          if (lock || Date.now() - startTime < 800) return;
+          if (lock || Date.now() - startTime < 1200) return;
           lock = true;
           document.body.style.transition = 'opacity 0.18s ease';
           document.body.style.opacity = '0';
@@ -257,11 +262,19 @@ const site = 'wuyou的秘密基地';
             window.location.href = next;
           }, 180);
         }
-        var startTime = Date.now();
         window.addEventListener(
           'wheel',
           function (e) {
-            if (e.deltaY > 0 && atBottom()) go();
+            if (!atBottom() || e.deltaY <= 0) {
+              acc = 0;
+              return;
+            }
+            acc += e.deltaY;
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(function () {
+              acc = 0;
+            }, 500);
+            if (acc >= WHEEL_NEED) go();
           },
           { passive: true }
         );
@@ -276,7 +289,7 @@ const site = 'wuyou的秘密基地';
         window.addEventListener(
           'touchend',
           function (e) {
-            if (ty - e.changedTouches[0].clientY > 50 && atBottom()) go();
+            if (ty - e.changedTouches[0].clientY > TOUCH_NEED && atBottom()) go();
           },
           { passive: true }
         );
