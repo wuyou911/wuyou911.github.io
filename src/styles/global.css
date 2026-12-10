@@ -194,7 +194,8 @@ header.site nav a:hover::after {
   transform: scaleX(1);
 }
 
-.theme-toggle {
+.theme-toggle,
+.cmdk-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -208,7 +209,8 @@ header.site nav a:hover::after {
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s, transform 0.15s;
 }
 
-.theme-toggle:hover {
+.theme-toggle:hover,
+.cmdk-trigger:hover {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--glow);
   transform: translateY(-1px);
@@ -565,6 +567,9 @@ footer.site {
     gap: 12px;
   }
   .theme-toggle {
+    margin-left: 0;
+  }
+  .cmdk-trigger {
     margin-left: auto;
   }
 }

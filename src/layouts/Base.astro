@@ -38,7 +38,10 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · {site}</title>
     {description && <meta name="description" content={description} />}
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="alternate" type="application/rss+xml" title={site} href="/rss.xml" />
     <script is:inline>
       try {
@@ -62,6 +65,22 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
           {SECTIONS.map((s) => <a href={`/${s.slug}/`}>{s.name}</a>)}
           <a href="/about">关于</a>
         </nav>
+        <button class="cmdk-trigger" type="button" aria-label="打开命令栏" title="命令栏（按 /）">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <path d="M7 9l3 3-3 3"></path>
+            <path d="M13 15h4"></path>
+          </svg>
+        </button>
         <button class="theme-toggle" type="button" aria-label="切换明暗主题" title="切换明暗主题">
           <svg
             class="i-sun"
@@ -123,6 +142,7 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
             spellcheck="false"
             aria-label="命令输入"
             placeholder="输入 help 查看命令"
+            enterkeyhint="go"
           />
         </div>
         <div class="cmdk-foot">Enter 执行 · ↑↓ 历史 · Esc 关闭</div>
@@ -177,6 +197,7 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
           input.value = '';
           output.textContent = '';
           banner();
+          input.focus();
           requestAnimationFrame(function () {
             input.focus();
           });
@@ -422,6 +443,9 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
         root.addEventListener('click', function (e) {
           if (e.target === root) close();
         });
+
+        var trigger = document.querySelector('.cmdk-trigger');
+        if (trigger) trigger.addEventListener('click', open);
       })();
     </script>
     <script is:inline>
