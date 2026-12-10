@@ -15,12 +15,20 @@ export async function getStaticPaths() {
 const { post, category } = Astro.props;
 const { Content } = await render(post);
 
+const all = (await getCollection('posts'))
+  .map((p) => ({ p, ...splitPostId(p.id) }))
+  .sort((a, b) => b.p.data.pubDate.valueOf() - a.p.data.pubDate.valueOf());
+const idx = all.findIndex((x) => x.p.id === post.id);
+const next = idx >= 0 ? all[idx + 1] : null;
+const nextUrl = next ? `/${next.category}/${next.slug}/` : '';
+const nextTitle = next ? next.p.data.title : '';
+
 const fmt = (d: Date) =>
   d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
 ---
 
 <Base title={post.data.title} description={post.data.description}>
-  <article>
+  <article data-next-url={nextUrl} data-next-title={nextTitle}>
     <header>
       <div class="meta">
         <a href={`/${category}/`}>{sectionName(category)}</a>
@@ -31,5 +39,8 @@ const fmt = (d: Date) =>
     <div class="article-body">
       <Content />
     </div>
+    {nextUrl && (
+      <a class="next-post" href={nextUrl}>↓ 下一篇 · {nextTitle}</a>
+    )}
   </article>
 </Base>

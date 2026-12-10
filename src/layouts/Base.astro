@@ -8,7 +8,7 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-const site = '吴优的博客';
+const site = 'wuyou的秘密基地';
 ---
 
 <!doctype html>
@@ -29,6 +29,7 @@ const site = '吴优的博客';
     </script>
   </head>
   <body>
+    <div id="readprogress" class="readprogress" aria-hidden="true"></div>
     <div class="wrap">
       <header class="site">
         <a class="brand" href="/">{site}</a>
@@ -205,6 +206,81 @@ const site = '吴优的博客';
         if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
         if (!img.hasAttribute('decoding')) img.setAttribute('decoding', 'async');
       });
+    </script>
+    <script is:inline>
+      (function () {
+        var article = document.querySelector('article');
+        if (!article) return;
+        var prog = document.getElementById('readprogress');
+        var cells = 10;
+        var ticking = false;
+        function render() {
+          var rect = article.getBoundingClientRect();
+          var top = rect.top + window.scrollY;
+          var height = article.offsetHeight;
+          var start = top;
+          var end = top + height - window.innerHeight;
+          var p = end <= start ? 1 : (window.scrollY - start) / (end - start);
+          p = Math.max(0, Math.min(1, p));
+          if (prog) {
+            var filled = Math.round(p * cells);
+            var bar = '';
+            for (var i = 0; i < cells; i++) bar += i < filled ? '\u25A0' : '\u25A1';
+            prog.textContent = '[' + bar + '] ' + Math.round(p * 100) + '%';
+            prog.style.opacity = p > 0 ? '1' : '0';
+          }
+        }
+        function onScroll() {
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(function () {
+            render();
+            ticking = false;
+          });
+        }
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', render);
+        render();
+
+        var next = article.getAttribute('data-next-url');
+        if (!next) return;
+        var lock = false;
+        function atBottom() {
+          return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+        }
+        function go() {
+          if (lock || Date.now() - startTime < 800) return;
+          lock = true;
+          document.body.style.transition = 'opacity 0.18s ease';
+          document.body.style.opacity = '0';
+          setTimeout(function () {
+            window.location.href = next;
+          }, 180);
+        }
+        var startTime = Date.now();
+        window.addEventListener(
+          'wheel',
+          function (e) {
+            if (e.deltaY > 0 && atBottom()) go();
+          },
+          { passive: true }
+        );
+        var ty = 0;
+        window.addEventListener(
+          'touchstart',
+          function (e) {
+            ty = e.touches[0].clientY;
+          },
+          { passive: true }
+        );
+        window.addEventListener(
+          'touchend',
+          function (e) {
+            if (ty - e.changedTouches[0].clientY > 50 && atBottom()) go();
+          },
+          { passive: true }
+        );
+      })();
     </script>
   </body>
 </html>
