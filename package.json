@@ -12,6 +12,7 @@
     "publish": "node scripts/publish.mjs"
   },
   "dependencies": {
+    "@astrojs/rss": "^4.0.20",
     "astro": "^5.0.0",
     "remark-breaks": "^4.0.0"
   }

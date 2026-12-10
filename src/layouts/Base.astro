@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
-import { SECTIONS } from '../data/sections';
+import { getCollection } from 'astro:content';
+import { SECTIONS, sectionName } from '../data/sections';
+import { splitPostId } from '../data/posts';
 
 interface Props {
   title: string;
@@ -9,6 +11,24 @@ interface Props {
 
 const { title, description } = Astro.props;
 const site = 'wuyou的秘密基地';
+
+const allPosts = (await getCollection('posts'))
+  .map((post) => {
+    const { category, slug } = splitPostId(post.id);
+    return {
+      title: post.data.title,
+      url: `/${category}/${slug}/`,
+      category,
+      categoryName: sectionName(category),
+      date: post.data.pubDate.toISOString().slice(0, 10),
+    };
+  })
+  .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace(
+  /</g,
+  '\\u003c',
+);
 ---
 
 <!doctype html>
@@ -19,6 +39,7 @@ const site = 'wuyou的秘密基地';
     <title>{title} · {site}</title>
     {description && <meta name="description" content={description} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={site} href="/rss.xml" />
     <script is:inline>
       try {
         var t = localStorage.getItem('theme');
@@ -73,9 +94,333 @@ const site = 'wuyou的秘密基地';
         <slot />
       </main>
       <footer class="site">
-        © {new Date().getFullYear()} {site} · 用 Astro 构建
+        © {new Date().getFullYear()} {site} · 用 Astro 构建 · <a href="/rss.xml">RSS</a> · 按 <kbd>/</kbd> 唤起命令栏
       </footer>
     </div>
+
+    <script is:inline type="application/json" id="cmdk-data" set:html={cmdkData}></script>
+    <div id="cmdk" class="cmdk" hidden>
+      <div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="命令栏">
+        <div class="cmdk-bar">
+          <span class="cmdk-dot"></span>
+          <span class="cmdk-dot"></span>
+          <span class="cmdk-dot"></span>
+          <span class="cmdk-title">tobewy — 命令栏</span>
+        </div>
+        <div id="cmdk-output" class="cmdk-output" aria-live="polite"></div>
+        <div class="cmdk-prompt">
+          <span class="cmdk-ps">~ $</span>
+          <input
+            id="cmdk-input"
+            class="cmdk-input"
+            type="text"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            aria-label="命令输入"
+            placeholder="输入 help 查看命令"
+          />
+        </div>
+        <div class="cmdk-foot">Enter 执行 · ↑↓ 历史 · Esc 关闭</div>
+      </div>
+    </div>
+    <script is:inline>
+      (function () {
+        var dataEl = document.getElementById('cmdk-data');
+        var root = document.getElementById('cmdk');
+        var input = document.getElementById('cmdk-input');
+        var output = document.getElementById('cmdk-output');
+        if (!dataEl || !root || !input || !output) return;
+
+        var data;
+        try {
+          data = JSON.parse(dataEl.textContent || '{}');
+        } catch (e) {
+          return;
+        }
+        var posts = data.posts || [];
+        var sections = data.sections || [];
+        var history = [];
+        var hIndex = 0;
+        var opened = false;
+
+        function print(text, cls) {
+          var line = document.createElement('div');
+          if (cls) line.className = cls;
+          line.textContent = text === '' ? '\u00A0' : text;
+          output.appendChild(line);
+          output.scrollTop = output.scrollHeight;
+        }
+
+        function echo(cmd) {
+          var line = document.createElement('div');
+          line.className = 'cmd-echo';
+          line.textContent = '~ $ ' + cmd;
+          output.appendChild(line);
+        }
+
+        function banner() {
+          print('wuyou 的秘密基地 · 命令栏');
+          print('输入 help 查看命令 · Esc 关闭');
+          print('');
+        }
+
+        function open() {
+          if (opened) return;
+          opened = true;
+          root.hidden = false;
+          document.body.classList.add('cmdk-open');
+          input.value = '';
+          output.textContent = '';
+          banner();
+          requestAnimationFrame(function () {
+            input.focus();
+          });
+        }
+
+        function close() {
+          if (!opened) return;
+          opened = false;
+          root.hidden = true;
+          document.body.classList.remove('cmdk-open');
+          input.blur();
+        }
+
+        function navigate(url) {
+          close();
+          window.location.href = url;
+        }
+
+        function findSection(q) {
+          q = q.toLowerCase();
+          for (var i = 0; i < sections.length; i++) {
+            var s = sections[i];
+            if (s.slug === q || s.name === q || s.name.toLowerCase() === q) return s;
+          }
+          return null;
+        }
+
+        function postLine(p) {
+          return p.date + '  [' + p.categoryName + ']  ' + p.title;
+        }
+
+        function run(raw) {
+          var cmd = raw.trim();
+          if (!cmd) return;
+          history.push(cmd);
+          hIndex = history.length;
+          echo(cmd);
+
+          var parts = cmd.split(/\s+/);
+          var name = parts[0].toLowerCase();
+          var arg = cmd.slice(parts[0].length).trim();
+          var lower = arg.toLowerCase();
+
+          switch (name) {
+            case 'help':
+            case '?':
+              print('ls [栏目|all]       列出栏目或文章');
+              print('cat <关键词>        打开匹配的文章');
+              print('random              随机一篇文章');
+              print('open <栏目>          打开栏目页');
+              print('theme [light|dark]  切换 / 设置主题');
+              print('home | cd           回到首页');
+              print('about               关于页');
+              print('clear | cls         清屏');
+              print('echo <文字>         原样输出');
+              print('whoami | date       小彩蛋');
+              print('exit | quit         关闭');
+              break;
+
+            case 'ls':
+            case 'dir':
+              if (!arg) {
+                print('共 ' + posts.length + ' 篇文章，' + sections.length + ' 个栏目：');
+                sections.forEach(function (s) {
+                  var count = 0;
+                  for (var i = 0; i < posts.length; i++) {
+                    if (posts[i].category === s.slug) count++;
+                  }
+                  print('  ' + s.slug + '/  (' + s.name + ' · ' + count + ')');
+                });
+                print('');
+                print('用 ls <栏目> 查看文章，ls all 查看全部。');
+              } else if (lower === 'all' || lower === '-a') {
+                if (!posts.length) print('（空）');
+                posts.forEach(function (p) {
+                  print(postLine(p));
+                });
+              } else {
+                var sec = findSection(arg);
+                if (!sec) {
+                  print('ls: 没有栏目「' + arg + '」');
+                  break;
+                }
+                var list = posts.filter(function (p) {
+                  return p.category === sec.slug;
+                });
+                if (!list.length) print('（空）');
+                list.forEach(function (p) {
+                  print(postLine(p));
+                });
+              }
+              break;
+
+            case 'cat':
+              if (!arg) {
+                print('用法: cat <关键词>');
+                break;
+              }
+              var matches = posts.filter(function (p) {
+                return p.title.toLowerCase().indexOf(lower) >= 0;
+              });
+              if (!matches.length) {
+                print('cat: 没有匹配「' + arg + '」的文章');
+              } else if (matches.length === 1) {
+                navigate(matches[0].url);
+                return;
+              } else {
+                print('匹配到 ' + matches.length + ' 篇，请更精确些，或直接打开：');
+                matches.forEach(function (p) {
+                  print('  ' + postLine(p) + '  -> ' + p.url);
+                });
+              }
+              break;
+
+            case 'random':
+            case 'rand':
+              if (!posts.length) {
+                print('还没有文章');
+                break;
+              }
+              var pick = posts[Math.floor(Math.random() * posts.length)];
+              print('-> ' + pick.title);
+              navigate(pick.url);
+              return;
+
+            case 'open':
+              if (!arg) {
+                print('用法: open <栏目>');
+                break;
+              }
+              var target = findSection(arg);
+              if (target) navigate('/' + target.slug + '/');
+              else print('open: 没有栏目「' + arg + '」');
+              break;
+
+            case 'theme': {
+              var rootEl = document.documentElement;
+              var next;
+              if (lower === 'light' || lower === 'dark') next = lower;
+              else next = rootEl.dataset.theme === 'light' ? 'dark' : 'light';
+              rootEl.dataset.theme = next;
+              try {
+                localStorage.setItem('theme', next);
+              } catch (e) {}
+              print('主题: ' + (next === 'light' ? '浅色' : '深色'));
+              break;
+            }
+
+            case 'home':
+            case 'cd':
+            case 'cd~':
+              navigate('/');
+              return;
+
+            case 'about':
+              navigate('/about/');
+              return;
+
+            case 'clear':
+            case 'cls':
+              output.textContent = '';
+              banner();
+              break;
+
+            case 'echo':
+              print(arg);
+              break;
+
+            case 'whoami':
+              print('wuyou');
+              break;
+
+            case 'date':
+              print(new Date().toLocaleString('zh-CN'));
+              break;
+
+            case 'exit':
+            case 'quit':
+            case 'close':
+              close();
+              return;
+
+            case 'sudo':
+              print('sudo: 权限不足。你可以试试 sudo make me a sandwich。');
+              break;
+
+            case 'make':
+              if (/sandwich/i.test(arg)) print('好的，三明治马上就好。');
+              else print('make: 缺少目标');
+              break;
+
+            default:
+              print(name + ': 未找到该命令。输入 help 查看可用命令。');
+          }
+          output.scrollTop = output.scrollHeight;
+        }
+
+        document.addEventListener('keydown', function (e) {
+          var t = e.target;
+          var typing =
+            t &&
+            (t.tagName === 'INPUT' ||
+              t.tagName === 'TEXTAREA' ||
+              t.tagName === 'SELECT' ||
+              t.isContentEditable);
+
+          if (!opened) {
+            var isOpenKey =
+              (e.key === '/' && !typing) ||
+              ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K'));
+            if (isOpenKey) {
+              e.preventDefault();
+              open();
+            }
+            return;
+          }
+
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            run(input.value);
+            input.value = '';
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (hIndex > 0) {
+              hIndex--;
+              input.value = history[hIndex];
+            }
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (hIndex < history.length - 1) {
+              hIndex++;
+              input.value = history[hIndex];
+            } else {
+              hIndex = history.length;
+              input.value = '';
+            }
+          }
+        });
+
+        root.addEventListener('click', function (e) {
+          if (e.target === root) close();
+        });
+      })();
+    </script>
     <script is:inline>
       document.addEventListener('click', function (e) {
         var btn = e.target.closest && e.target.closest('.theme-toggle');

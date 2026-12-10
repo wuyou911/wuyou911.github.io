@@ -1,5 +1,6 @@
 ---
 title: "wuyou的大学周刊第2期"
+description: "没想到拖了这么久，马上成月刊了"
 pubDate: 2026-12-10
 ---
 

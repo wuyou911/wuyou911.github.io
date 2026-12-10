@@ -564,3 +564,168 @@ footer.site {
     font-size: 11px;
   }
 }
+
+footer.site kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 0.82em;
+  line-height: 1.5;
+  text-align: center;
+}
+
+body.cmdk-open {
+  overflow: hidden;
+}
+
+.cmdk {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.cmdk[hidden] {
+  display: none;
+}
+
+.cmdk-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  max-height: 72vh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-soft);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  animation: cmdk-in 0.16s ease both;
+}
+
+@keyframes cmdk-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cmdk-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cmdk-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.cmdk-dot:nth-child(1) {
+  background: rgba(255, 95, 86, 0.55);
+}
+
+.cmdk-dot:nth-child(2) {
+  background: rgba(255, 189, 46, 0.55);
+}
+
+.cmdk-dot:nth-child(3) {
+  background: rgba(39, 201, 63, 0.55);
+}
+
+.cmdk-title {
+  margin-left: 6px;
+  letter-spacing: 0.02em;
+}
+
+.cmdk-output {
+  flex: 1 1 auto;
+  min-height: 96px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cmdk-output .cmd-echo {
+  color: var(--fg);
+}
+
+.cmdk-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+
+.cmdk-ps {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cmdk-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.5;
+  caret-color: var(--accent);
+}
+
+.cmdk-input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.cmdk-foot {
+  padding: 7px 16px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 560px) {
+  .cmdk {
+    padding: 6vh 12px 12px;
+  }
+  .cmdk-panel {
+    max-height: 82vh;
+  }
+  .cmdk-output {
+    font-size: 12px;
+  }
+}
