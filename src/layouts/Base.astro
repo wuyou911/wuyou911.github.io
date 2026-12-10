@@ -53,7 +53,10 @@ const cmdkData = JSON.stringify({ posts: allPosts, sections: SECTIONS }).replace
     <div id="readprogress" class="readprogress" aria-hidden="true"></div>
     <div class="wrap">
       <header class="site">
-        <a class="brand" href="/">{site}</a>
+        <a class="brand" href="/">
+          <img class="brand-avatar" src="/avatar.jpg" alt="" width="28" height="28" />
+          <span>{site}</span>
+        </a>
         <nav>
           <a href="/">首页</a>
           {SECTIONS.map((s) => <a href={`/${s.slug}/`}>{s.name}</a>)}
